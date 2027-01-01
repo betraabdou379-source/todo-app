@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>قائمة المهام</title>
+    <style>
+        * { transition: background 0.3s, color 0.3s; }
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin-top: 40px;
+            background: #f5f5f5;
+            color: #333;
+        }
+        body.dark { background: #1a1a2e; color: #eee; }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-width: 400px;
+            margin: auto;
+        }
+        .dark .container { background: #16213e; }
+        input {
+            padding: 10px;
+            font-size: 16px;
+            width: 55%;
+            text-align: center;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .dark input { background: #0f3460; border-color: #0f3460; color: #fff; }
+        select {
+            padding: 10px;
+            font-size: 14px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+        .dark select { background: #0f3460; color: #fff; border-color: #0f3460; }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background: #4CAF50;
+            color: white;
+        }
+        .filter-btn {
+            padding: 5px 12px;
+            font-size: 13px;
+            background: #ccc;
+            margin: 2px;
+        }
+        .filter-btn.active { background: #2196F3; }
+        .clear-done {
+            margin-top: 10px;
+            font-size: 13px;
+            background: #ff9800;
+            padding: 5px 15px;
+        }
+        ul { list-style: none; padding: 0; margin-top: 20px; }
+        li {
+            padding: 10px;
+            margin: 5px 0;
+            background: #f9f9f9;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .dark li { background: #0f3460; }
+        li.done { text-decoration: line-through; color: #999; }
+        li .priority { font-size: 16px; margin-left: 8px; }
+        .delete-btn { background: #f44336; padding: 5px 10px; font-size: 12px; }
+        .counter { margin-top: 15px; color: #666; font-size: 14px; }
+        .dark .counter { color: #aaa; }
+        .toggle-btn {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            background: #333;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .filters { margin-top: 15px; }
+        .sort-toggle {
+            margin-top: 10px;
+            font-size: 12px;
+            background: #9c27b0;
+            padding: 5px 12px;
+        }
+        .sort-priority {
+            margin-top: 10px;
+            font-size: 12px;
+            background: #e91e63;
+            padding: 5px 12px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: #ddd;
+            border-radius: 5px;
+            margin-top: 15px;
+            overflow: hidden;
+        }
+        .dark .progress-bar { background: #333; }
+        .progress-fill {
+            height: 100%;
+            background: #4CAF50;
+            border-radius: 5px;
+            transition: width 0.5s;
+        }
+        .progress-text {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        .dark .progress-text { color: #aaa; }
+    </style>
+</head>
+<body>
+    <button class="toggle-btn" onclick="toggleDark()">🌙</button>
+
+    <div class="container">
+        <h1>📝 قائمة المهام</h1>
+
+        <input type="text" id="taskInput" placeholder="أضف مهمة...">
+        <select id="prioritySelect">
+            <option value="high">🔴 عاجلة</option>
+            <option value="medium" selected>🟡 متوسطة</option>
+            <option value="low">🟢 منخفضة</option>
+        </select>
+        <br><br>
+        <button onclick="addTask()">+ إضافة</button>
+
+        <div class="filters">
+            <button class="filter-btn active" onclick="setFilter('all')">الكل</button>
+            <button class="filter-btn" onclick="setFilter('active')">متبقية</button>
+            <button class="filter-btn" onclick="setFilter('done')">مكتملة</button>
+        </div>
+
+        <ul id="taskList"></ul>
+        <p class="counter" id="counter"></p>
+
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <p class="progress-text" id="progressText"></p>
+
+        <button class="clear-done" onclick="clearDone()">🗑️ مسح المكتملة</button>
+        <button class="sort-toggle" onclick="sortTasks()">🔤 أبجدي</button>
+        <button class="sort-priority" onclick="sortByPriority()">🔴 أولوية</button>
+    </div>
+
+    <script>
+        var tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+        var isDark = localStorage.getItem("dark") === "true";
+        var currentFilter = "all";
+
+        var priorityIcons = { high: "🔴", medium: "🟡", low: "🟢" };
+        var priorityOrder = { high: 0, medium: 1, low: 2 };
+
+        function saveTasks() {
+            localStorage.setItem("tasks", JSON.stringify(tasks));
+        }
+
+        function toggleDark() {
+            isDark = !isDark;
+            document.body.classList.toggle("dark", isDark);
+            document.querySelector(".toggle-btn").textContent = isDark ? "☀️" : "🌙";
+            localStorage.setItem("dark", isDark);
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll(".filter-btn").forEach(function(btn) {
+                btn.classList.remove("active");
+            });
+            event.target.classList.add("active");
+            renderTasks();
+        }
+
+        function clearDone() {
+            tasks = tasks.filter(function(t) { return !t.done; });
+            saveTasks();
+            renderTasks();
+        }
+
+        function sortTasks() {
+            tasks.sort(function(a, b) {
+                return a.text.localeCompare(b.text, 'ar');
+            });
+            saveTasks();
+            renderTasks();
+        }
+
+        function sortByPriority() {
+            tasks.sort(function(a, b) {
+                return priorityOrder[a.priority] - priorityOrder[b.priority];
+            });
+            saveTasks();
+            renderTasks();
+        }
+
+        function renderTasks() {
+            var list = document.getElementById("taskList");
+            list.innerHTML = "";
+            var remaining = 0;
+            var doneCount = 0;
+
+            tasks.forEach(function(task) {
+                if (task.done) doneCount++;
+                else remaining++;
+            });
+
+            tasks.forEach(function(task, index) {
+                if (currentFilter === "active" && task.done) return;
+                if (currentFilter === "done" && !task.done) return;
+
+                var li = document.createElement("li");
+                if (task.done) li.classList.add("done");
+
+                var priority = document.createElement("span");
+                priority.className = "priority";
+                priority.textContent = priorityIcons[task.priority] || "🟡";
+                li.appendChild(priority);
+
+                var span = document.createElement("span");
+                span.textContent = task.text;
+                span.onclick = function() {
+                    tasks[index].done = !tasks[index].done;
+                    saveTasks();
+                    renderTasks();
+                };
+                li.appendChild(span);
+
+                var delBtn = document.createElement("button");
+                delBtn.className = "delete-btn";
+                delBtn.innerHTML = "✕";
+                delBtn.onclick = function() {
+                    tasks.splice(index, 1);
+                    saveTasks();
+                    renderTasks();
+                };
+                li.appendChild(delBtn);
+
+                list.appendChild(li);
+            });
+
+            document.getElementById("counter").textContent =
+                tasks.length > 0 ? "متبقي: " + remaining + " من " + tasks.length : "";
+
+            var percent = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
+            document.getElementById("progressFill").style.width = percent + "%";
+            document.getElementById("progressText").textContent =
+                tasks.length > 0 ? "إنجاز: " + percent + "%" : "";
+        }
+
+        function addTask() {
+            var input = document.getElementById("taskInput");
+            var text = input.value.trim();
+            if (text === "") { alert("اكتب مهمة أولًا!"); return; }
+
+            var priority = document.getElementById("prioritySelect").value;
+            tasks.push({ text: text, done: false, priority: priority });
+            saveTasks();
+            renderTasks();
+            input.value = "";
+        }
+
+        document.getElementById("taskInput").addEventListener("keypress", function(e) {
+            if (e.key === "Enter") addTask();
+        });
+
+        if (isDark) {
+            document.body.classList.add("dark");
+            document.querySelector(".toggle-btn").textContent = "☀️";
+        }
+
+        renderTasks();
+    </script>
+</body>
+</html>   
